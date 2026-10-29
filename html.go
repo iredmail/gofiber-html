@@ -106,9 +106,42 @@ func (e *Engine) Load() error {
 	return nil
 }
 
+// WarmUp parses the given templates in advance, so that syntax errors and
+// missing files are reported at startup instead of on the first request.
+//
+// It only parses templates, it does not execute them. Templates which have
+// already been parsed are skipped.
+func (e *Engine) WarmUp(templates ...string) error {
+	for _, name := range templates {
+		filenames := []string{name}
+		filenames = append(filenames, e.layouts...)
+		key := strings.Join(filenames, ",")
+
+		e.mutex.RLock()
+		_, exist := e.templates[key]
+		e.mutex.RUnlock()
+		if exist {
+			continue
+		}
+
+		if _, err := e.appendTemplate(key, filenames...); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (e *Engine) appendTemplate(key string, filenames ...string) (tmpl *template.Template, err error) {
 	e.mutex.Lock()
 	defer e.mutex.Unlock()
+
+	// Another goroutine may have parsed the same template while we were
+	// waiting for the lock, reuse it instead of parsing it again.
+	if cached, exist := e.templates[key]; exist {
+		return cached, nil
+	}
+
 	var paths []string
 	for _, filename := range filenames {
 		pth := filepath.Join(e.directory, filename+e.extension)
@@ -163,7 +196,10 @@ func (e *Engine) Render(out io.Writer, template string, binding any, layout ...s
 	}
 
 	key := strings.Join(filenames, ",")
+
+	e.mutex.RLock()
 	tmpl, exist := e.templates[key]
+	e.mutex.RUnlock()
 	if exist {
 		return tmpl.Execute(out, binding)
 	}
