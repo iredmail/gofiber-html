@@ -5,15 +5,15 @@ jobs:
     runs-on: ubuntu-26.04
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 1
 
-    - uses: actions/setup-go@v6
+    - uses: actions/setup-go@v7
       with:
           #go-version: stable
           #go-version: '>=1.27.0-rc.1'
-          go-version: '>=1.27.3'
+          go-version: '>=1.27.4'
 
     - run: go test ./...
 
@@ -29,7 +29,7 @@ jobs:
       uses: golang/govulncheck-action@v1
       with:
           #go-version-input: '>=1.27.0-rc.1'
-          go-version-input: '>=1.27.3'
+          go-version-input: '>=1.27.4'
 
     #- name: Gosec
     #  uses: securego/gosec@master
